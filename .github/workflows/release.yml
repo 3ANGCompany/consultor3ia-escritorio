@@ -1,0 +1,74 @@
+name: Release
+
+# Builds the Windows installer from the private source at the given tag, signs the update and
+# publishes it here, where installed apps look for new versions. Only people with write access
+# can start it; the source is checked out on the runner and never published.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag of the source to build, for example v0.3.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the tag
+        shell: bash
+        run: |
+          [[ "${{ inputs.version }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Use a tag like v1.2.3"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          repository: 3ANGCompany/sri-descargas
+          ref: ${{ inputs.version }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+
+      - name: The tag matches the app version
+        shell: bash
+        run: |
+          app="v$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")"
+          [ "$app" = "${{ inputs.version }}" ] || { echo "The app says $app"; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install frontend dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build, sign and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: desktop
+          owner: 3ANGCompany
+          repo: consultor3ia-escritorio
+          tagName: ${{ inputs.version }}
+          releaseName: Consultor3ia escritorio ${{ inputs.version }}
+          releaseBody: Instala la versión nueva o deja que la aplicación se actualice sola.
+          releaseCommitish: ${{ github.sha }}
+          releaseDraft: false
+          includeUpdaterJson: true
