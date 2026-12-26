@@ -72,3 +72,14 @@ jobs:
           releaseCommitish: ${{ github.sha }}
           releaseDraft: false
           includeUpdaterJson: true
+
+      # The same installer under a name that never changes, so the platform can link
+      # releases/latest/download/Consultor3ia-instalador.exe straight to the newest one.
+      - name: Installer with a fixed name
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          exe=$(ls target/release/bundle/nsis/*-setup.exe | head -1)
+          cp "$exe" Consultor3ia-instalador.exe
+          gh release upload "${{ inputs.version }}" Consultor3ia-instalador.exe --clobber -R 3ANGCompany/consultor3ia-escritorio
