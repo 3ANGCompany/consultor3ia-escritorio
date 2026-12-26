@@ -80,6 +80,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          exe=$(ls target/release/bundle/nsis/*-setup.exe | head -1)
+          exe=$(find . -path "*/bundle/nsis/*-setup.exe" | head -1)
           cp "$exe" Consultor3ia-instalador.exe
           gh release upload "${{ inputs.version }}" Consultor3ia-instalador.exe --clobber -R 3ANGCompany/consultor3ia-escritorio
